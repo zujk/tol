@@ -8,3 +8,4 @@ data/
 docs/youtube_subscriptions.html
 test_key.env
 store-creds.env
+*.apk

@@ -1,0 +1,2098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tolerance Dashboard</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0a;
+      color: #e0e0e0;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 32px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #222;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .mode-badge {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .mode-baseline {
+      background: #2d4a3e;
+      color: #7dcea0;
+    }
+
+    .mode-active {
+      background: #3d2d4a;
+      color: #b07dce;
+    }
+
+    .btn-small {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      background: #2d4a3e;
+      color: #7dcea0;
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-small:hover {
+      background: #3d5a4e;
+    }
+
+    /* Progressive Boredom Phase Styles */
+    .phase-indicator {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .phase-normal {
+      background: #1a472a;
+      color: #4caf50;
+    }
+
+    .phase-reduced {
+      background: #3d3d1a;
+      color: #ffc107;
+    }
+
+    .phase-wind-down {
+      background: #4a2d1a;
+      color: #ff9800;
+    }
+
+    .phase-minimal {
+      background: #4a1a1a;
+      color: #f44336;
+    }
+
+    .session-progress {
+      display: flex;
+      gap: 4px;
+      margin-top: 12px;
+    }
+
+    .session-progress-segment {
+      flex: 1;
+      height: 8px;
+      border-radius: 4px;
+      background: #222;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .session-progress-fill {
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
+    .session-time-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 4px;
+      font-size: 10px;
+      color: #666;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+
+    .card {
+      background: #141414;
+      border: 1px solid #222;
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    /* The blue panel the mode cards use */
+    .blue-panel {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%) !important;
+      border: 1px solid #4a4a8a !important;
+    }
+
+    /* The browser's default slider is blue, which disappears on the blue panel */
+    .blue-panel input[type="range"] {
+      accent-color: #7dcea0;
+    }
+
+    .card h2 {
+      font-size: 14px;
+      font-weight: 500;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 16px;
+    }
+
+    .big-number {
+      font-size: 48px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .chart-container {
+      height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #444;
+    }
+
+    .distribution-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .bar-label {
+      width: 80px;
+      font-size: 13px;
+      color: #888;
+    }
+
+    .bar-container {
+      flex: 1;
+      height: 24px;
+      background: #222;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .bar {
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
+    .bar-high { background: #e74c3c; }
+    .bar-medium { background: #f39c12; }
+    .bar-low { background: #27ae60; }
+
+    .bar-value {
+      width: 50px;
+      text-align: right;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .sessions-list {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .session-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid #222;
+    }
+
+    .session-item:last-child {
+      border-bottom: none;
+    }
+
+    .session-date {
+      font-size: 13px;
+      color: #888;
+    }
+
+    .session-stats {
+      font-size: 13px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-primary {
+      background: #3d2d4a;
+      color: #b07dce;
+    }
+
+    .btn-primary:hover {
+      background: #4d3d5a;
+    }
+
+    /* The same filled purple as the "Go Pro" button on the in-page notice (content/unscoredNotice.ts) */
+    #pro-subscription-btn {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    #pro-subscription-btn:hover {
+      background: linear-gradient(135deg, #7b8ff0 0%, #8a5cb5 100%);
+    }
+
+    .btn-secondary {
+      background: #222;
+      color: #888;
+    }
+
+    .btn-secondary:hover {
+      background: #333;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px;
+      color: #444;
+    }
+
+    .settings-section {
+      margin-top: 32px;
+      padding-top: 32px;
+      border-top: 1px solid #222;
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0;
+      border-bottom: 1px solid #222;
+    }
+
+    .setting-label {
+      font-size: 14px;
+    }
+
+    .setting-description {
+      font-size: 12px;
+      color: #666;
+      margin-top: 4px;
+    }
+
+    input[type="text"], input[type="password"], input[type="number"] {
+      background: #222;
+      border: 1px solid #333;
+      border-radius: 4px;
+      padding: 8px 12px;
+      color: #fff;
+      font-size: 14px;
+      width: 200px;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #555;
+    }
+
+    /* Narrative Awareness Styles */
+    .narrative-alert {
+      background: #4a2d2d;
+      border: 1px solid #6b3d3d;
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 16px;
+      color: #ff9999;
+      font-size: 13px;
+    }
+
+    .narrative-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .narrative-bar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .narrative-label {
+      width: 120px;
+      font-size: 12px;
+      color: #888;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .narrative-bar-container {
+      flex: 1;
+      height: 20px;
+      background: #222;
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .narrative-bar {
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
+    .bar-doom { background: #9b59b6; }
+    .bar-conspiracy { background: #e67e22; }
+    .bar-identity { background: #3498db; }
+    .bar-user { background: #1abc9c; }
+
+    .baseline-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #fff;
+      opacity: 0.5;
+    }
+
+    .narrative-value {
+      width: 50px;
+      text-align: right;
+      font-size: 12px;
+      color: #666;
+    }
+
+    .time-selector {
+      display: flex;
+      gap: 8px;
+    }
+
+    .time-btn {
+      padding: 6px 12px;
+      background: #222;
+      border: 1px solid #333;
+      color: #888;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .time-btn.active {
+      background: #3d2d4a;
+      border-color: #4d3d5a;
+      color: #b07dce;
+    }
+
+    .badge {
+      display: inline-block;
+      background: #e74c3c;
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      margin-left: 8px;
+    }
+
+    .emerging-list {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .emerging-item {
+      padding: 12px;
+      background: #1a1a1a;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+
+    .emerging-name {
+      font-weight: 500;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .emerging-desc {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 8px;
+    }
+
+    .emerging-samples {
+      font-size: 11px;
+      color: #555;
+      max-height: 60px;
+      overflow: hidden;
+    }
+
+    .emerging-sample {
+      margin-bottom: 2px;
+    }
+
+    .emerging-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .emerging-actions button {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .strategies-list {
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .strategy-item {
+      padding: 16px;
+      background: #1a1a1a;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      border-left: 3px solid #3d2d4a;
+    }
+
+    .strategy-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .strategy-theme-badge {
+      display: inline-block;
+      padding: 4px 8px;
+      background: #3d2d4a;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #b07dce;
+    }
+
+    .strategy-toggle {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .strategy-dialectic {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      font-size: 12px;
+    }
+
+    .dialectic-col {
+      padding: 8px;
+      background: #222;
+      border-radius: 4px;
+    }
+
+    .dialectic-label {
+      color: #666;
+      margin-bottom: 4px;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    .dialectic-text {
+      color: #ccc;
+    }
+
+    .strategy-meta {
+      margin-top: 12px;
+      font-size: 11px;
+      color: #555;
+    }
+
+    /* Theme Management Styles */
+    .themes-list {
+      max-height: 500px;
+      overflow-y: auto;
+    }
+
+    .theme-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 16px;
+      background: #1a1a1a;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      border-left: 3px solid #2d4a3a;
+    }
+
+    .theme-item.inactive {
+      opacity: 0.5;
+      border-left-color: #333;
+    }
+
+    .theme-item.system-theme {
+      border-left-color: #4a3d2d;
+    }
+
+    .theme-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .theme-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .theme-name {
+      font-weight: 500;
+      color: #fff;
+      font-size: 14px;
+    }
+
+    .theme-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .theme-badge.system {
+      background: #4a3d2d;
+      color: #cea07d;
+    }
+
+    .theme-badge.custom {
+      background: #2d4a3a;
+      color: #7dcea0;
+    }
+
+    .theme-badge.inactive-badge {
+      background: #333;
+      color: #888;
+    }
+
+    .theme-description {
+      font-size: 12px;
+      color: #888;
+      line-height: 1.5;
+      margin-bottom: 8px;
+      max-height: 60px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .theme-description.expanded {
+      max-height: none;
+    }
+
+    .theme-expand-btn {
+      font-size: 11px;
+      color: #7dcea0;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      margin-bottom: 8px;
+    }
+
+    .theme-expand-btn:hover {
+      text-decoration: underline;
+    }
+
+    .theme-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-left: 16px;
+    }
+
+    .theme-toggle {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      background: #333;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .theme-toggle.active {
+      background: #2d5a3d;
+    }
+
+    .theme-toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      background: #666;
+      border-radius: 50%;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .theme-toggle.active::after {
+      transform: translateX(20px);
+      background: #7dcea0;
+    }
+
+    .theme-action-btns {
+      display: flex;
+      gap: 4px;
+    }
+
+    .theme-action-btns button {
+      padding: 4px 8px;
+      font-size: 11px;
+      background: #2a2a2a;
+      border: 1px solid #333;
+      border-radius: 4px;
+      color: #888;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .theme-action-btns button:hover {
+      border-color: #555;
+      color: #ccc;
+    }
+
+    .theme-action-btns button.delete-btn:hover {
+      border-color: #a04040;
+      color: #ff8888;
+    }
+
+    /* Modal Styles */
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal-content {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 24px;
+      max-width: 600px;
+      width: 90%;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+
+    .modal-content h3 {
+      margin-bottom: 20px;
+      color: #fff;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      color: #888;
+      margin-bottom: 6px;
+    }
+
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      background: #222;
+      border: 1px solid #333;
+      border-radius: 4px;
+      padding: 8px 12px;
+      color: #fff;
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .form-group textarea {
+      min-height: 60px;
+      resize: vertical;
+    }
+
+    .form-group input[type="range"] {
+      width: 100%;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    /* Quality Mode Toggle Slider */
+    #quality-mode-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #888;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    #quality-mode-toggle:checked + #quality-mode-slider {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    #quality-mode-toggle:checked + #quality-mode-slider:before {
+      transform: translateX(24px);
+      background-color: #fff;
+    }
+
+    #quality-mode-section.active {
+      border-color: #667eea;
+      box-shadow: 0 0 20px rgba(102, 126, 234, 0.2);
+    }
+
+    /* Blur Until Scored Toggle Slider */
+    #blur-until-scored-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #888;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    #blur-until-scored-toggle:checked + #blur-until-scored-slider {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    #blur-until-scored-toggle:checked + #blur-until-scored-slider:before {
+      transform: translateX(24px);
+      background-color: #fff;
+    }
+
+    /* Opaque Blur Toggle Slider */
+    #opaque-blur-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #888;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    #opaque-blur-toggle:checked + #opaque-blur-slider {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    #opaque-blur-toggle:checked + #opaque-blur-slider:before {
+      transform: translateX(24px);
+      background-color: #fff;
+    }
+
+    /* Hide Facebook Reels / Hide YouTube Shorts Toggle Sliders */
+    #fb-reels-slider:before,
+    #ig-reels-slider:before,
+    #yt-shorts-slider:before,
+    #yt-playables-slider:before,
+    #twitch-recaps-slider:before,
+    #research-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #888;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    #fb-reels-toggle:checked + #fb-reels-slider,
+    #ig-reels-toggle:checked + #ig-reels-slider,
+    #yt-shorts-toggle:checked + #yt-shorts-slider,
+    #yt-playables-toggle:checked + #yt-playables-slider,
+    #platform-twitch:checked + #twitch-recaps-slider,
+    #research-toggle:checked + #research-slider {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    #fb-reels-toggle:checked + #fb-reels-slider:before,
+    #ig-reels-toggle:checked + #ig-reels-slider:before,
+    #yt-shorts-toggle:checked + #yt-shorts-slider:before,
+    #yt-playables-toggle:checked + #yt-playables-slider:before,
+    #platform-twitch:checked + #twitch-recaps-slider:before,
+    #research-toggle:checked + #research-slider:before {
+      transform: translateX(24px);
+      background-color: #fff;
+    }
+
+    /* Topics */
+    .topic-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 12px 0;
+      border-top: 1px solid #222;
+    }
+
+    .topic-main { min-width: 0; }
+
+    .topic-name { color: #e0e0e0; font-size: 14px; overflow-wrap: anywhere; }
+
+    .topic-status { color: #888; font-size: 12px; margin-top: 2px; }
+
+    .topic-recent { color: #888; font-size: 12px; margin-top: 6px; }
+
+    .topic-recent summary { cursor: pointer; }
+
+    .topic-recent ul { margin: 6px 0 0 16px; }
+
+    .topic-recent li { margin-bottom: 4px; }
+
+    .topic-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+    /* Subscriptions Only Toggle Slider */
+    #subs-only-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #888;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    #subs-only-toggle:checked + #subs-only-slider {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    #subs-only-toggle:checked + #subs-only-slider:before {
+      transform: translateX(24px);
+      background-color: #fff;
+    }
+
+    /* Hide Facebook Ads Toggle Slider */
+    #fb-ads-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #888;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    #fb-ads-toggle:checked + #fb-ads-slider {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    #fb-ads-toggle:checked + #fb-ads-slider:before {
+      transform: translateX(24px);
+      background-color: #fff;
+    }
+
+    /* Scraper Health Check Toggle Slider */
+    #scrape-health-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #888;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    #scrape-health-toggle:checked + #scrape-health-slider {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    #scrape-health-toggle:checked + #scrape-health-slider:before {
+      transform: translateX(24px);
+      background-color: #fff;
+    }
+
+    #scrape-health-report table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+    #scrape-health-report th, #scrape-health-report td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid #2a2a4a; font-size: 12px; color: #aaa; vertical-align: top; }
+    #scrape-health-report th { color: #777; font-weight: 500; }
+    #scrape-health-report .alert { color: #ff8a80; margin: 2px 0; }
+    #scrape-health-report .ok { color: #7dcea0; }
+
+    /* Blur AI-Labeled Posts Toggle Slider */
+    #ai-label-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #888;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    #ai-label-toggle:checked + #ai-label-slider {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    #ai-label-toggle:checked + #ai-label-slider:before {
+      transform: translateX(24px);
+      background-color: #fff;
+    }
+
+    /* Grounding Breaks Toggle Slider */
+    #grounding-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 4px;
+      bottom: 4px;
+      background-color: #888;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    #grounding-toggle:checked + #grounding-slider {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    #grounding-toggle:checked + #grounding-slider:before {
+      transform: translateX(24px);
+      background-color: #fff;
+    }
+
+    /* Fold-out rows under the strictness slider: finer control, drawn as rows you can
+       see are there rather than as small gray links */
+    details.tune > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      list-style: none;
+      padding: 10px 14px;
+      border: 1px solid #4a4a8a;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      color: #e6e9ff;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    details.tune > summary::-webkit-details-marker { display: none; }
+    details.tune > summary:hover { background: rgba(255, 255, 255, 0.08); }
+    details.tune > summary small {
+      display: block;
+      margin-top: 2px;
+      color: #9aa3cc;
+      font-size: 12px;
+      font-weight: 400;
+    }
+    details.tune > summary::after {
+      content: '';
+      flex-shrink: 0;
+      width: 8px;
+      height: 8px;
+      border-right: 2px solid #9aa3cc;
+      border-bottom: 2px solid #9aa3cc;
+      transform: rotate(45deg);
+      transition: transform 0.2s;
+    }
+    details.tune[open] > summary::after { transform: rotate(-135deg); }
+
+    /* Strictness slider stop labels */
+    .strictness-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #666;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Tolerance Dashboard</h1>
+      <div id="api-status-header" style="display: flex; align-items: center; gap: 8px; cursor: pointer;" title="Click to configure API">
+        <span id="api-status-dot" style="width: 8px; height: 8px; border-radius: 50%; background: #666;"></span>
+        <span id="api-status-text" style="color: #666; font-size: 13px;">No API Key</span>
+      </div>
+    </header>
+
+    <div class="grid" style="margin-bottom: 24px; align-items: start;">
+    <!-- Trusted Sources (Whitelist) Section - Moved to top -->
+    <div class="settings-section blue-panel" style="border-radius: 12px; padding: 24px; margin: 0; min-width: 0;">
+      <h2 style="margin-bottom: 8px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">Trusted Sources</h2>
+      <p style="color: #666; font-size: 13px; margin-bottom: 16px;">Posts from these sources won't be blurred. <strong style="color: #7dcea0;">Tip:</strong> Right-click any post to quickly trust that author.</p>
+
+      <!-- Add new entry form -->
+      <div style="display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">
+        <input type="text" id="whitelist-source" placeholder="@username or u/username" style="flex: 1; min-width: 180px;" />
+        <select id="whitelist-platform" style="padding: 8px 12px; background: #2a2a2a; border: 1px solid #333; border-radius: 6px; color: #ccc; font-size: 14px;">
+          <option value="twitter">Twitter</option>
+          <option value="reddit">Reddit</option>
+          <option value="instagram">Instagram</option>
+          <option value="youtube">YouTube</option>
+          <option value="facebook">Facebook</option>
+        </select>
+        <input type="text" id="whitelist-reason" placeholder="Reason (optional)" style="width: 200px;" />
+        <button id="add-whitelist-btn" class="btn-primary" style="padding: 8px 16px;">Add</button>
+      </div>
+
+      <!-- Whitelist entries -->
+      <details id="whitelist-details" open>
+        <summary id="whitelist-summary" style="cursor: pointer; color: #aaa; font-size: 13px; margin-bottom: 8px;">0 trusted sources</summary>
+        <div id="whitelist-list" style="background: #141414; border-radius: 8px; padding: 12px; max-height: 320px; overflow-y: auto; scrollbar-color: #444 #141414;">
+          <div class="empty-state" style="padding: 24px; color: #555;">No trusted sources added yet.</div>
+        </div>
+      </details>
+
+      <!-- When trusted sources lose their blur exemption -->
+      <div style="display: flex; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap;">
+        <label for="trusted-blur-phase" style="color: #aaa; font-size: 13px;">Blur trusted sources & subscriptions too, starting in:</label>
+        <select id="trusted-blur-phase" style="padding: 8px 12px; background: #2a2a2a; border: 1px solid #333; border-radius: 6px; color: #ccc; font-size: 14px;">
+          <option value="reduced">Reduced phase</option>
+          <option value="wind-down">Wind-down phase</option>
+          <option value="minimal">Minimal phase (default)</option>
+          <option value="never">Never</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- API Setup Section - Moved to top -->
+    <div id="api-setup" class="settings-section blue-panel" style="border-radius: 12px; padding: 24px; margin: 0; min-width: 0;">
+      <h2 id="api-setup-title" style="margin-bottom: 16px; color: #b07dce; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">⚙️ API Configuration</h2>
+
+      <!-- API Tier Selection -->
+      <div style="margin-bottom: 20px;">
+        <div style="font-size: 13px; color: #888; margin-bottom: 12px;">Choose how to access the AI scoring API:</div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <label style="display: flex; align-items: flex-start; gap: 10px; padding: 14px 18px; background: #222; border: 2px solid #333; border-radius: 8px; cursor: pointer; flex: 1; min-width: 200px;" id="tier-free-label">
+            <input type="radio" name="api-tier" value="free" id="tier-free" style="margin-top: 2px;" />
+            <div>
+              <div style="font-weight: 500; color: #fff;">Free Tier</div>
+              <div style="font-size: 12px; color: #888; margin-top: 2px;">Try without setup - limited daily usage</div>
+            </div>
+          </label>
+          <label style="display: flex; align-items: flex-start; gap: 10px; padding: 14px 18px; background: #222; border: 2px solid #333; border-radius: 8px; cursor: pointer; flex: 1; min-width: 200px;" id="tier-own-key-label">
+            <input type="radio" name="api-tier" value="own-key" id="tier-own-key" style="margin-top: 2px;" />
+            <div>
+              <div style="font-weight: 500; color: #fff;">Own API Key</div>
+              <div style="font-size: 12px; color: #888; margin-top: 2px;">Extended usage with your API key</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Own Key Section - shown when own-key selected -->
+      <div id="own-key-section" class="setting-row" style="border-bottom: none; padding-bottom: 0; display: none; flex-direction: column; align-items: stretch; gap: 10px;">
+        <div>
+          <div class="setting-label" style="font-size: 16px;"> API Key</div>
+          <div class="setting-description">Get your key from <a href="https://tolerance.lol/account.html" target="_blank" style="color: #4a9eff;">tolerance.lol/account.html</a> or directly from Openrouter. More endpoint options <a href="#scoring-provider" style="color: #4a9eff;">below</a>.</div>
+        </div>
+        <input type="password" id="api-key" placeholder="sk-or-..." autocomplete="off" spellcheck="false" style="width: 100%;" />
+      </div>
+
+      <div id="api-key-status" style="margin-top: 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; display: none;"></div>
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px;">
+        <button id="pro-subscription-btn" class="btn-primary" type="button">Upgrade to Pro</button>
+        <span style="font-size: 12px; color: #777;">Hosted scoring without managing an API key.</span>
+      </div>
+    </div>
+    </div>
+
+    <!-- Topics: one box, and it works everywhere -->
+    <div class="card blue-panel" id="topics-section" style="margin-bottom: 24px;">
+      <h2>Topics</h2>
+      <p style="color: #888; font-size: 13px; margin-bottom: 12px;">Describe something in your own words, then choose whether to hide it or always show it on every site.</p>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+        <input type="text" id="topic-input" placeholder="e.g. a game you're sick of, vague attention-seeking posts, woodworking" style="flex: 1; min-width: 240px;" />
+        <button id="topic-add-btn" class="btn-primary" type="button" style="padding: 8px 20px;">Hide it</button>
+        <button id="topic-show-btn" class="btn-secondary" type="button" style="padding: 8px 20px;">Show it</button>
+      </div>
+      <div id="topic-note" role="status" style="color: #aaa; font-size: 12px; margin-top: 8px; min-height: 16px;"></div>
+      <div id="topics-list" style="margin-top: 8px;"></div>
+    </div>
+
+    <div class="grid">
+      <!-- Threshold Controls Card -->
+      <div class="card blue-panel" id="thresholds" style="grid-column: span 2; transition: box-shadow 0.6s;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h2>Blur Thresholds</h2>
+          <button id="reset-thresholds-btn-top" class="btn-secondary" style="padding: 6px 12px; font-size: 12px;">Reset</button>
+        </div>
+        <div style="margin-bottom: 4px;">
+          <div style="font-size: 13px; color: #ccc; margin-bottom: 6px;">Strictness: <span id="strictness-value" style="color: #fff; font-weight: 600;">Default</span></div>
+          <input type="range" id="strictness" min="1" max="5" step="1" value="3" style="width: 100%;" />
+          <div class="strictness-labels"><span>Gentle</span><span>Default</span><span>Strict</span></div>
+          <div style="font-size: 11px; color: #666; margin-top: 8px;">How much gets blurred as your session goes on. Moves all four phase thresholds together.</div>
+        </div>
+        <div id="threshold-now" style="font-size: 12px; color: #aaa; margin-top: 10px; display: none;">
+          <span id="threshold-now-text"></span>
+          <button id="threshold-adjust-reset" style="display: none; margin-left: 8px; padding: 2px 8px; font-size: 11px; background: #2a2a2a; border: 1px solid #444; border-radius: 4px; color: #ccc; cursor: pointer;">Reset adjustment</button>
+        </div>
+        <details id="threshold-fine-tune" class="tune" style="margin-top: 14px;">
+        <summary><span>Fine-tune per phase<small>Set how much is blurred early and late in a session</small></span></summary>
+        <div style="font-size: 11px; color: #666; margin-top: 10px;">Each phase blurs posts scoring at or above its number. 100 blurs nothing.</div>
+        <!-- Per-phase sliders hold 120 - threshold so right = stricter, like Strictness (see toSliderValue) -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px;">
+          <div>
+            <div style="font-size: 12px; color: #888; margin-bottom: 4px;">Normal <span id="phase-time-normal" style="color: #666;">(0–15 min)</span>: <span id="blur-normal-value-top">100</span></div>
+            <input type="range" id="blur-normal-top" min="20" max="100" step="5" value="20" style="width: 100%;" />
+          </div>
+          <div>
+            <div style="font-size: 12px; color: #888; margin-bottom: 4px;">Reduced <span id="phase-time-reduced" style="color: #666;">(15–45 min)</span>: <span id="blur-reduced-value-top">55</span></div>
+            <input type="range" id="blur-reduced-top" min="20" max="100" step="5" value="65" style="width: 100%;" />
+          </div>
+          <div>
+            <div style="font-size: 12px; color: #888; margin-bottom: 4px;">Wind-down <span id="phase-time-winddown" style="color: #666;">(45–75 min)</span>: <span id="blur-winddown-value-top">45</span></div>
+            <input type="range" id="blur-winddown-top" min="20" max="100" step="5" value="75" style="width: 100%;" />
+          </div>
+          <div>
+            <div style="font-size: 12px; color: #888; margin-bottom: 4px;">Minimal <span id="phase-time-minimal" style="color: #666;">(75+ min)</span>: <span id="blur-minimal-value-top">45</span></div>
+            <input type="range" id="blur-minimal-top" min="20" max="100" step="5" value="75" style="width: 100%;" />
+          </div>
+        </div>
+        <div class="strictness-labels"><span>Less blur</span><span>More blur</span></div>
+        </details>
+        <details id="threshold-per-site" class="tune" style="margin-top: 8px;">
+        <summary><span>Adjust per site<small id="site-offsets-summary">Stricter or gentler on one site than the rest</small></span></summary>
+        <div style="font-size: 11px; color: #666; margin-top: 10px;">Moves a site's blur threshold up or down from the settings above, in every phase.</div>
+        <!-- Rows are built in dashboard.ts from THRESHOLD_SITES -->
+        <div id="site-offsets" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px;"></div>
+        <div class="strictness-labels"><span>Gentler</span><span>Stricter</span></div>
+        </details>
+      </div>
+
+      <div class="card blue-panel">
+        <h2>Progressive Boredom</h2>
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+          <div id="session-time" style="font-size: 28px; font-weight: 600; color: #fff;">0m</div>
+          <div>
+            <div id="phase-badge" class="phase-indicator phase-normal">Normal</div>
+            <div style="font-size: 11px; color: #666; margin-top: 4px;">Today's social media time</div>
+          </div>
+        </div>
+        <div class="session-progress">
+          <div class="session-progress-segment">
+            <div id="progress-normal" class="session-progress-fill" style="background: #4caf50; width: 0%"></div>
+          </div>
+          <div class="session-progress-segment">
+            <div id="progress-reduced" class="session-progress-fill" style="background: #ffc107; width: 0%"></div>
+          </div>
+          <div class="session-progress-segment">
+            <div id="progress-winddown" class="session-progress-fill" style="background: #ff9800; width: 0%"></div>
+          </div>
+          <div class="session-progress-segment">
+            <div id="progress-minimal" class="session-progress-fill" style="background: #f44336; width: 0%"></div>
+          </div>
+        </div>
+        <div class="session-time-labels">
+          <span>0</span>
+          <span id="threshold-normal">30m</span>
+          <span id="threshold-reduced">60m</span>
+          <span id="threshold-winddown">90m</span>
+          <span>120m+</span>
+        </div>
+        <div style="font-size: 11px; color: #666; margin-top: 8px;">
+          Ratio: <span id="effective-ratio" style="color: #888;">20%</span> high-engagement posts
+        </div>
+      </div>
+
+      <div class="card" id="quality-mode-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Quality Mode
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="quality-mode-toggle" style="opacity: 0; width: 0; height: 0;">
+            <span id="quality-mode-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Blur everything scoring above 40, from the first minute. Skips the gradual phases and goes straight to strict filtering.
+        </div>
+        <div id="quality-mode-status" style="margin-top: 12px; font-size: 12px; font-weight: 600; color: #667eea; display: none;">
+          &#10003; Active - Maximum content filtering
+        </div>
+      </div>
+      <div class="card" id="subs-only-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Subscriptions Only
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="subs-only-toggle" style="opacity: 0; width: 0; height: 0;">
+            <span id="subs-only-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Only show content from your subscriptions.
+        </div>
+        <div id="subs-only-status" style="margin-top: 8px; font-size: 12px; color: #aaa;"></div>
+      </div>
+      <div class="card" id="blur-until-scored-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Blur Until Scored
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="blur-until-scored-toggle" checked style="opacity: 0; width: 0; height: 0;">
+            <span id="blur-until-scored-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Blur posts while waiting for AI scoring. Disable to only blur after score is confirmed. (We highly recommend leaving this on for full effect)
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap;">
+          <label for="blur-until-scored-timeout" style="color: #aaa; font-size: 13px;">If scoring is slow, reveal the post after:</label>
+          <select id="blur-until-scored-timeout" style="padding: 6px 10px; background: #2a2a2a; border: 1px solid #333; border-radius: 6px; color: #ccc; font-size: 13px;">
+            <option value="5">5 seconds</option>
+            <option value="10">10 seconds</option>
+            <option value="15">15 seconds (default)</option>
+            <option value="20">20 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="60">60 seconds</option>
+            <option value="0">Never (stay blurred until scored)</option>
+          </select>
+        </div>
+      </div>
+      <div class="card" id="opaque-blur-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Opaque Blur
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="opaque-blur-toggle" style="opacity: 0; width: 0; height: 0;">
+            <span id="opaque-blur-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Cover blurred posts completely, in the page's own colour, instead of a semi-transparent blur. No motion or shapes show through.
+        </div>
+      </div>
+      <div class="card" id="fb-reels-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Hide Facebook Reels
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="fb-reels-toggle" checked style="opacity: 0; width: 0; height: 0;">
+            <span id="fb-reels-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Removes the Reels carousel and reel posts from your Facebook feed.
+        </div>
+      </div>
+      <div class="card" id="ig-reels-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Hide Instagram Reels button
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="ig-reels-toggle" checked style="opacity: 0; width: 0; height: 0;">
+            <span id="ig-reels-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Removes the Reels button from Instagram's menu, so the swipe feed is one less click away. Reels shared with you still open.
+        </div>
+      </div>
+      <div class="card" id="yt-shorts-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Hide YouTube Shorts
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="yt-shorts-toggle" style="opacity: 0; width: 0; height: 0;">
+            <span id="yt-shorts-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Removes Shorts shelves and the Shorts menu entry. A Shorts link opens in the normal player, without the swipe feed.
+        </div>
+      </div>
+      <div class="card" id="yt-playables-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Hide YouTube Playables
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="yt-playables-toggle" style="opacity: 0; width: 0; height: 0;">
+            <span id="yt-playables-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Removes the row of instant games from your YouTube home page. The Playables page itself still works.
+        </div>
+      </div>
+      <!-- The checkbox keeps its old id: it was a small row under Platforms until 28 Nov 2026 -->
+      <div class="card" id="twitch-recaps-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Hide Twitch Recent Recaps
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="platform-twitch" style="opacity: 0; width: 0; height: 0;">
+            <span id="twitch-recaps-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Removes the "Recent Recaps" row on Twitch. Nothing on Twitch is scored or blurred; your browser will ask for access to twitch.tv.
+        </div>
+      </div>
+      <div class="card" id="fb-ads-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Penalize Ads
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="fb-ads-toggle" checked style="opacity: 0; width: 0; height: 0;">
+            <span id="fb-ads-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Gives ads and sponsored posts the top score on every site, so they get blurred. Changing this re-scores posts as they appear after you reload the page.
+        </div>
+      </div>
+      <div class="card" id="ai-label-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Blur AI-Labeled Posts
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="ai-label-toggle" style="opacity: 0; width: 0; height: 0;">
+            <span id="ai-label-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Gives the top score to posts declared AI-generated: labeled by the site ("AI info", "Altered or synthetic content"), tagged by their author (#aiart, "made with Sora"), or carrying an AI generator's watermark. It goes by labels only and does not guess whether unlabeled writing or images were made by AI. Changing this re-scores posts as they appear after you reload the page.
+        </div>
+      </div>
+      <div class="card" id="grounding-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Grounding Breaks
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="grounding-toggle" style="opacity: 0; width: 0; height: 0;">
+            <span id="grounding-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          After a stretch of continuous scrolling, offer a short grounding exercise: a few slow breaths, 5-4-3-2-1, or feet on the floor. Always optional. A 5-minute break resets the clock.
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap;">
+          <label for="grounding-interval" style="color: #aaa; font-size: 13px;">Offer one every:</label>
+          <select id="grounding-interval" style="padding: 6px 10px; background: #2a2a2a; border: 1px solid #333; border-radius: 6px; color: #ccc; font-size: 13px;">
+            <option value="10">10 minutes</option>
+            <option value="15">15 minutes</option>
+            <option value="20">20 minutes (default)</option>
+            <option value="30">30 minutes</option>
+            <option value="45">45 minutes</option>
+          </select>
+          <button id="grounding-try-btn" class="btn-secondary" type="button" style="padding: 6px 12px; font-size: 12px;">Try it now</button>
+        </div>
+      </div>
+      <div class="card" id="research-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <h2 style="display: flex; align-items: center; gap: 8px;">
+            Help Show Whether It Works
+          </h2>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="research-toggle" style="opacity: 0; width: 0; height: 0;">
+            <span id="research-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; color: #888; line-height: 1.5;">
+          Once a day we record how much scoring your install used, as a single dollar figure, to see whether people scroll less over time. No posts, sites or browsing history. Turning this off deletes what we stored within a day. <a href="https://tolerance.lol/privacy.html#research" target="_blank" rel="noopener" style="color: #aaa;">Details</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card blue-panel" style="margin-bottom: 32px;">
+      <h2>Time on Social Media</h2>
+      <div id="usage-chart"></div>
+    </div>
+
+    <!-- Custom scoring rules: the whole scoring prompt, editable. Closed by default
+         because the editor is long, so the summary has to say what is inside. -->
+    <details class="settings-section" id="rubric-section" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #4a4a8a; border-radius: 12px; padding: 24px; margin: 0 0 32px;">
+      <summary style="cursor: pointer;">
+        <span style="color: #b07dce; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px; font-weight: 600;">Custom Scoring Rules</span>
+        <div style="margin-top: 10px; font-size: 18px; font-weight: 600; color: #eee; line-height: 1.35;">Decide what gets blurred, in your own words.</div>
+        <div style="margin-top: 6px; font-size: 13px; color: #aaa; line-height: 1.5;">
+          These are the instructions the AI reads before scoring every post, and you can rewrite all of them. Tired of crypto, celebrity gossip or election coverage? Want long reads and posts from friends to always get through? Say so in plain language. Click to open the editor.
+        </div>
+      </summary>
+      <div class="setting-description" style="margin: 16px 0 12px;">
+        One rule to keep: the direction of the scale (1 = worth your attention, 10 = scroll fuel). Blurring and the built-in reference posts assume it. Try your rules on sample posts before saving; once saved, posts are re-scored with them as you see them, and Reset brings back the default.
+      </div>
+      <textarea id="rubric-text" rows="18" spellcheck="false" style="width: 100%; background: #141414; border: 1px solid #333; border-radius: 8px; padding: 12px; color: #ccc; font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
+      <div style="display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap;">
+        <button id="rubric-test-btn" style="padding: 10px 20px; background: #3d2d4a; color: #b07dce; border: none; border-radius: 6px; font-size: 14px; cursor: pointer;">Test on sample posts</button>
+        <button id="rubric-save-btn" style="padding: 10px 20px; background: #2d4a3d; color: #7dcea0; border: none; border-radius: 6px; font-size: 14px; cursor: pointer;">Save</button>
+        <button id="rubric-reset-btn" style="padding: 10px 20px; background: #2a2a2a; color: #888; border: none; border-radius: 6px; font-size: 14px; cursor: pointer;">Reset to default</button>
+        <span id="rubric-state" style="color: #888; font-size: 13px;"></span>
+      </div>
+      <div id="rubric-test-results" style="display: none; margin-top: 16px; font-size: 13px;"></div>
+    </details>
+
+    <!-- Topic details: everything past the Topics card -->
+    <details style="margin-top: 32px;">
+      <summary style="cursor: pointer; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px; margin-bottom: 16px;">Topic Details</summary>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Seen in Your Feed</h2>
+        <div id="narrative-alert" class="narrative-alert" style="display: none;"></div>
+        <div class="narrative-bars" id="narrative-bars">
+          <div class="empty-state" style="padding: 24px;">Nothing yet. Browse Reddit to start tracking.</div>
+        </div>
+        <div class="time-selector" style="margin-top: 16px;">
+          <button class="time-btn active" data-days="1">Today</button>
+          <button class="time-btn" data-days="7">7 Days</button>
+          <button class="time-btn" data-days="30">30 Days</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- All topics, including the built-in ones -->
+    <div class="card" style="margin-top: 24px;">
+      <h2>All Topics</h2>
+      <p style="color: #888; font-size: 13px; margin-bottom: 16px;">
+        Includes the built-in topics. Turn one off to stop looking for it.
+      </p>
+      <div id="themes-list" class="themes-list">
+        <div class="empty-state" style="padding: 24px;">Loading topics...</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 24px;">
+      <h2>Blur Adjustments</h2>
+      <p style="color: #888; font-size: 13px; margin-bottom: 16px;">
+        How much each topic changes a post's score. Topics you hide use +100, which always blurs them, and topics you show use -100, which never does. Use a smaller number for something in between.
+      </p>
+      <div id="strategies-list" class="strategies-list">
+        <div class="empty-state" style="padding: 24px;">No adjustments yet.</div>
+      </div>
+      <button class="btn-primary" id="add-strategy-btn" style="margin-top: 12px;">+ Add Adjustment</button>
+    </div>
+    </details>
+
+    <!-- Edit Topic Modal -->
+    <div id="edit-theme-modal" class="modal" style="display: none;">
+      <div class="modal-content">
+        <h3>Edit Topic</h3>
+        <div class="form-group">
+          <label>Name</label>
+          <input type="text" id="edit-theme-name" />
+        </div>
+        <div class="form-group">
+          <label>What should it catch?</label>
+          <textarea id="edit-theme-desc" rows="4"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="cancel-edit-theme-btn">Cancel</button>
+          <button class="btn-primary" id="save-edit-theme-btn">Save Changes</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Strategy Modal -->
+    <div id="strategy-modal" class="modal" style="display: none;">
+      <div class="modal-content">
+        <h3>Blur Adjustment</h3>
+        <div class="form-group">
+          <label>Topic</label>
+          <select id="strategy-theme"></select>
+        </div>
+        <div class="form-group">
+          <label>What it catches</label>
+          <textarea id="strategy-thesis" placeholder="Filled in from the topic" readonly></textarea>
+        </div>
+        <div class="form-group">
+          <label>Score change: <span id="modifier-value">+20</span> points</label>
+          <input type="range" id="strategy-modifier" min="-100" max="100" value="20">
+          <div class="setting-description">Positive = blur more. Negative = blur less.</div>
+        </div>
+        <details class="dialectical-section">
+          <summary style="cursor: pointer; color: #888; margin: 16px 0;">Add notes (optional)</summary>
+          <div class="form-group">
+            <label>Antithesis (optional)</label>
+            <textarea id="strategy-antithesis" placeholder="Direct opposite perspective"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Synthesis (optional)</label>
+            <textarea id="strategy-synthesis" placeholder="Nuanced, balanced view"></textarea>
+          </div>
+        </details>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="cancel-strategy-btn">Cancel</button>
+          <button class="btn-primary" id="save-strategy-btn">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" id="export-btn">Export Data (JSON)</button>
+      <button class="btn-secondary" id="clear-btn">Clear All Data</button>
+    </div>
+
+    <!-- Quick Reset Button - Always visible, no blur -->
+    <div style="margin-top: 32px; text-align: center;">
+      <button id="quick-reset-btn" style="padding: 12px 24px; font-size: 14px; font-weight: 600; background: linear-gradient(135deg, #1a4a2a 0%, #2d5a3d 100%); color: #7dcea0; border: 1px solid #3d7a4d; border-radius: 8px; cursor: pointer; transition: all 0.2s;">
+        Reset to Calibrated Thresholds
+      </button>
+      <div style="color: #666; font-size: 12px; margin-top: 8px;">Restore default blur thresholds and phase timing</div>
+    </div>
+
+    <!-- Which service scores posts: OpenRouter or a custom endpoint -->
+    <div id="scoring-provider" class="settings-section blue-panel" style="border-radius: 12px; padding: 24px; margin-top: 24px; scroll-margin-top: 16px;">
+      <h2 style="margin-bottom: 16px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">Scoring Provider</h2>
+
+      <!-- Provider Type Selection -->
+      <div class="setting-row" style="margin-top: 20px; border-top: 1px solid #333; padding-top: 20px;">
+        <div>
+          <div class="setting-label">Provider Type</div>
+          <div class="setting-description">Use OpenRouter or a custom OpenAI-compatible endpoint</div>
+        </div>
+        <select id="provider-type" style="padding: 8px 12px; background: #2a2a2a; border: 1px solid #333; border-radius: 6px; color: #ccc; font-size: 14px; cursor: pointer;">
+          <option value="openrouter">OpenRouter (Recommended)</option>
+          <option value="openai-compatible">Custom Endpoint (Ollama, vLLM, etc.)</option>
+        </select>
+      </div>
+
+      <!-- OpenRouter model - shown while the provider is OpenRouter -->
+      <div id="openrouter-model-section" class="setting-row" style="border-bottom: none;">
+        <div>
+          <div class="setting-label">Model</div>
+          <div class="setting-description">The OpenRouter model that scores posts, text and images alike, so pick one that accepts images. Leave empty for the default.</div>
+        </div>
+        <input type="text" id="openrouter-model" placeholder="deepseek/deepseek-v4.1-flash-1017" spellcheck="false" style="width: 280px;" />
+      </div>
+
+      <!-- Custom Endpoint Settings - hidden by default -->
+      <div id="custom-endpoint-section" style="display: none; margin-top: 16px; padding: 16px; background: #141414; border-radius: 8px; border: 1px solid #333;">
+        <div class="setting-row" style="border-bottom: 1px solid #222;">
+          <div>
+            <div class="setting-label">Endpoint URL</div>
+            <div class="setting-description">Full URL to chat completions endpoint</div>
+          </div>
+          <input type="text" id="custom-endpoint" placeholder="http://localhost:11434/v1/chat/completions" style="width: 320px;" />
+        </div>
+
+        <div class="setting-row" style="border-bottom: 1px solid #222;">
+          <div>
+            <div class="setting-label">API Key</div>
+            <div class="setting-description">Leave empty for local endpoints that don't require auth</div>
+          </div>
+          <input type="password" id="custom-api-key" placeholder="sk-..." style="width: 280px;" />
+        </div>
+
+        <div class="setting-row" style="border-bottom: 1px solid #222;">
+          <div>
+            <div class="setting-label">Text Model</div>
+            <div class="setting-description">Model name for text scoring (leave empty for default)</div>
+          </div>
+          <input type="text" id="custom-text-model" placeholder="llama3.2" style="width: 200px;" />
+        </div>
+
+        <div class="setting-row" style="border-bottom: 1px solid #222;">
+          <div>
+            <div class="setting-label">Vision Model</div>
+            <div class="setting-description">Model for image scoring (leave empty to disable vision)</div>
+          </div>
+          <input type="text" id="custom-vision-model" placeholder="llava" style="width: 200px;" />
+        </div>
+
+        <div class="setting-row" style="border-bottom: none;">
+          <div>
+            <div class="setting-label">Track Costs</div>
+            <div class="setting-description">Disable for local/free models</div>
+          </div>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="track-costs" style="width: 18px; height: 18px; cursor: pointer;" />
+            <span id="track-costs-status" style="color: #888; font-size: 13px;">Disabled</span>
+          </label>
+        </div>
+
+        <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #333;">
+          <button id="test-endpoint-btn" style="padding: 10px 20px; background: #3d2d4a; color: #b07dce; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; transition: all 0.2s;">
+            Test Connection
+          </button>
+          <div id="test-endpoint-status" style="margin-top: 12px; padding: 10px 14px; border-radius: 6px; font-size: 13px; display: none;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Platform Toggles - With blur protection -->
+    <div class="settings-section" style="margin-top: 24px; padding-top: 24px; border-top: 1px solid #222;">
+      <h2 style="margin-bottom: 16px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">Platforms</h2>
+      <div id="platform-controls-wrapper" style="background: #141414; border-radius: 8px; padding: 16px;">
+        <div style="display: flex; gap: 24px; flex-wrap: wrap;">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 12px 16px; background: #1a1a1a; border-radius: 8px; border: 1px solid #333;">
+            <input type="checkbox" id="platform-reddit" checked style="width: 18px; height: 18px; cursor: pointer;" />
+            <span style="font-size: 14px;">Reddit</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 12px 16px; background: #1a1a1a; border-radius: 8px; border: 1px solid #333;">
+            <input type="checkbox" id="platform-twitter" checked style="width: 18px; height: 18px; cursor: pointer;" />
+            <span style="font-size: 14px;">Twitter</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 12px 16px; background: #1a1a1a; border-radius: 8px; border: 1px solid #333;">
+            <input type="checkbox" id="platform-youtube" checked style="width: 18px; height: 18px; cursor: pointer;" />
+            <span style="font-size: 14px;">YouTube</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 12px 16px; background: #1a1a1a; border-radius: 8px; border: 1px solid #333;">
+            <input type="checkbox" id="platform-instagram" checked style="width: 18px; height: 18px; cursor: pointer;" />
+            <span style="font-size: 14px;">Instagram</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 12px 16px; background: #1a1a1a; border-radius: 8px; border: 1px solid #333;">
+            <input type="checkbox" id="platform-facebook" checked style="width: 18px; height: 18px; cursor: pointer;" />
+            <span style="font-size: 14px;">Facebook</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 12px 16px; background: #1a1a1a; border-radius: 8px; border: 1px solid #333;">
+            <input type="checkbox" id="platform-linkedin" style="width: 18px; height: 18px; cursor: pointer;" />
+            <span style="font-size: 14px;">LinkedIn</span>
+          </label>
+        </div>
+        <div style="margin-top: 8px; font-size: 12px; color: #666;">Disable platforms to turn off Tolerance scoring on that site. LinkedIn starts off: tick it and your browser will ask for access to linkedin.com.</div>
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 12px; font-size: 13px; color: #aaa;">
+          <input type="checkbox" id="platform-tiktok" style="width: 16px; height: 16px; cursor: pointer;" />
+          <span>Count time on TikTok towards my session. Nothing on TikTok is scored or blurred; your browser will ask for access to tiktok.com.</span>
+        </label>
+        <div id="turn-down-offer" role="status" style="display: none; margin-top: 12px; padding: 12px; background: #222; border: 1px solid #333; border-radius: 6px; font-size: 13px; color: #ccc;">
+          <span id="turn-down-text"></span>
+          <div style="display: flex; gap: 8px; margin-top: 10px;">
+            <button id="turn-down-accept" class="btn-secondary" type="button" style="padding: 6px 12px; font-size: 12px;">Turn it down</button>
+            <button id="turn-down-dismiss" class="btn-secondary" type="button" style="padding: 6px 12px; font-size: 12px;">Keep it off</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Advanced Settings Toggle -->
+    <div style="margin-top: 24px; padding: 12px 0;">
+      <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #888; font-size: 14px;">
+        <input type="checkbox" id="show-advanced" style="width: 16px; height: 16px; cursor: pointer;" />
+        Show Advanced Settings
+      </label>
+    </div>
+
+    <!-- Advanced Settings Section - Hidden by default -->
+    <div id="advanced-settings" class="settings-section" style="display: none; border-top: 1px solid #222; padding-top: 24px;">
+      <h2 style="margin-bottom: 16px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">Advanced Settings</h2>
+
+      <!-- Baseline Mode -->
+      <div class="setting-row" id="baseline-row">
+        <div>
+          <div class="setting-label">Baseline Mode</div>
+          <div class="setting-description">Collect data without reordering posts (for analysis)</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span id="baseline-status" style="color: #888;">Active Mode</span>
+          <button id="toggle-baseline-btn" class="btn-small">Enter Baseline</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">API Sample Rate</div>
+          <div class="setting-description">% of posts sent to API for scoring (0-100)</div>
+        </div>
+        <input type="number" id="api-sample-rate" min="0" max="100" step="5" value="10" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">High Engagement Ratio</div>
+          <div class="setting-description">Fraction of feed that can be high-engagement (0.1 - 0.5)</div>
+        </div>
+        <input type="number" id="engagement-ratio" min="0.1" max="0.5" step="0.05" value="0.2" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Cooldown Posts</div>
+          <div class="setting-description">Minimum posts between high-engagement content</div>
+        </div>
+        <input type="number" id="cooldown-posts" min="1" max="20" value="4" />
+      </div>
+
+      <h2 style="margin: 24px 0 16px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">Blur Settings</h2>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Reveal on Hover</div>
+          <div class="setting-description">Resting the mouse on a blurred post also shows it, on top of press-and-hold. Off by default: a peek that takes no decision keeps the urge to peek alive.</div>
+        </div>
+        <input type="checkbox" id="hover-reveal" checked style="width: 18px; height: 18px; cursor: pointer;" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Hide Badges on Blurred Posts</div>
+          <div class="setting-description">Hide the score badge and the score and summary label while a post is blurred. The badge comes back if the post is revealed.</div>
+        </div>
+        <input type="checkbox" id="hide-blurred-badges" style="width: 18px; height: 18px; cursor: pointer;" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Say What's Under the Blur</div>
+          <div class="setting-description">The line on a blurred post normally says why it was blurred. With this on it says what the post says or shows, punchline included, so there is less left to open it for. Applies to posts scored from now on.</div>
+        </div>
+        <input type="checkbox" id="gist-summaries" style="width: 18px; height: 18px; cursor: pointer;" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Blur Posts That Can't Be Scored</div>
+          <div class="setting-description">Advanced. When scoring isn't working (credits used up, a refused key, a failed request), posts are normally left as they are. With this on they are blurred instead, so nothing gets through unfiltered.</div>
+        </div>
+        <input type="checkbox" id="blur-unscored" style="width: 18px; height: 18px; cursor: pointer;" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Hide Instead of Blur on YouTube</div>
+          <div class="setting-description">Videos that would be blurred are removed from the page and the rest close up. Videos still being scored stay blurred until they're scored.</div>
+        </div>
+        <input type="checkbox" id="hide-blurred-youtube" style="width: 18px; height: 18px; cursor: pointer;" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Hover Reveal Delay: <span id="hover-delay-value">3</span>s</div>
+          <div class="setting-description">Seconds to hover before revealing blurred content (1-10s)</div>
+        </div>
+        <input type="range" id="hover-delay" min="1" max="10" step="1" value="3" style="width: 200px;" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Blur Intensity: <span id="blur-intensity-value">8</span>px</div>
+          <div class="setting-description">Amount of blur applied to content (4-16px)</div>
+        </div>
+        <input type="range" id="blur-intensity" min="4" max="16" step="1" value="8" style="width: 200px;" />
+      </div>
+
+      <h2 style="margin: 24px 0 16px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">Claude De-Validation Filter</h2>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Enable Claude Filter</div>
+          <div class="setting-description">Strip excessive praise and add gentle break reminders on claude.ai</div>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+          <input type="checkbox" id="claude-filter-enabled" style="width: 18px; height: 18px; cursor: pointer;" />
+          <span id="claude-filter-status" style="color: #888; font-size: 13px;">Disabled</span>
+        </label>
+      </div>
+      <div style="font-size: 12px; color: #666; padding: 12px; background: #141414; border-radius: 6px;">
+        When enabled, Claude's responses will be rewritten to remove sycophantic phrases ("Great question!", "You're absolutely right!") and add time-based break suggestions based on the thresholds below. Click "filtered by Tolerance" under a response to see the original. Your browser will ask for access to claude.ai when you switch a Claude feature on; reload any open claude.ai tabs afterwards.
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Hide Responses While Streaming</div>
+          <div class="setting-description">Show a placeholder while Claude responds and reveal the whole response at once. Works with or without the filter; with the filter active, the rewrite is shown when ready.</div>
+        </div>
+        <input type="checkbox" id="claude-hide-streaming" style="width: 18px; height: 18px; cursor: pointer;" />
+      </div>
+
+      <!-- Claude Filter Thresholds -->
+      <div style="margin-top: 16px; padding: 16px; background: #1a1a1a; border-radius: 8px; border: 1px solid #333;">
+        <div style="font-size: 13px; color: #888; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Filter Thresholds (minutes)</div>
+
+        <div class="setting-row" style="border-bottom: 1px solid #222; padding: 12px 0;">
+          <div>
+            <div class="setting-label">Skip Filter Until: <span id="claude-skip-value">30</span> min</div>
+            <div class="setting-description">No filtering at all before this time</div>
+          </div>
+          <input type="range" id="claude-skip" min="0" max="60" step="5" value="30" style="width: 180px;" />
+        </div>
+
+        <div class="setting-row" style="border-bottom: 1px solid #222; padding: 12px 0;">
+          <div>
+            <div class="setting-label">Gentle Reminder: <span id="claude-gentle-value">30</span> min</div>
+            <div class="setting-description">Start adding light break suggestions</div>
+          </div>
+          <input type="range" id="claude-gentle" min="15" max="90" step="5" value="30" style="width: 180px;" />
+        </div>
+
+        <div class="setting-row" style="border-bottom: 1px solid #222; padding: 12px 0;">
+          <div>
+            <div class="setting-label">Medium Reminder: <span id="claude-medium-value">60</span> min</div>
+            <div class="setting-description">More direct break suggestions</div>
+          </div>
+          <input type="range" id="claude-medium" min="30" max="120" step="5" value="60" style="width: 180px;" />
+        </div>
+
+        <div class="setting-row" style="padding: 12px 0;">
+          <div>
+            <div class="setting-label">Strong Reminder: <span id="claude-strong-value">90</span> min</div>
+            <div class="setting-description">Direct wrap-up suggestions</div>
+          </div>
+          <input type="range" id="claude-strong" min="45" max="180" step="5" value="90" style="width: 180px;" />
+        </div>
+      </div>
+
+      <h2 style="margin: 24px 0 16px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">Testing</h2>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Simulate Session Time: <span id="test-boredom-value">0</span> min</div>
+          <div class="setting-description">Override session time for testing boredom phases (0 = use real time)</div>
+        </div>
+        <input type="range" id="test-boredom" min="0" max="120" step="5" value="0" style="width: 200px;" />
+      </div>
+
+      <h2 style="margin: 24px 0 16px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">Developer</h2>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Console Log Level</div>
+          <div class="setting-description">Control how much debug output appears in browser console</div>
+        </div>
+        <select id="log-level" style="padding: 8px 12px; background: #2a2a2a; border: 1px solid #333; border-radius: 6px; color: #ccc; font-size: 14px;">
+          <option value="off">Off</option>
+          <option value="error" selected>Errors only</option>
+          <option value="warn">Warnings</option>
+          <option value="info">Info</option>
+          <option value="debug">Debug (verbose)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Store Post Content</div>
+          <div class="setting-description">Save post text and image URLs for ML training data (increases storage usage)</div>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+          <input type="checkbox" id="store-post-content" style="width: 18px; height: 18px; cursor: pointer;" />
+          <span id="store-post-content-status" style="color: #888; font-size: 13px;">Disabled</span>
+        </label>
+      </div>
+
+      <!-- Scraper health check -->
+      <div id="scrape-health-section" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #333;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;">
+          <div class="setting-label">Scraper Health Check</div>
+          <label style="position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0;">
+            <input type="checkbox" id="scrape-health-toggle" style="opacity: 0; width: 0; height: 0;">
+            <span id="scrape-health-slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: 0.3s; border-radius: 28px;"></span>
+          </label>
+        </div>
+        <div class="setting-description" style="margin-top: 8px; line-height: 1.5;">
+          Sites change their pages, and when they do a scraper can quietly stop reading something: a video's length, a post's author, or posts altogether. With this on, Tolerance counts what each site's scraper finds while you browse and checks the counts once a day. A red mark on the toolbar icon means the last check found a problem. The counts stay on this device.
+        </div>
+        <div id="scrape-health-report" style="margin-top: 12px; font-size: 13px; color: #aaa; line-height: 1.5;"></div>
+        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="scrape-health-run" style="padding: 8px 16px; background: #3d2d4a; color: #b07dce; border: none; border-radius: 6px; font-size: 13px; cursor: pointer;">Check now</button>
+          <button id="scrape-health-copy" style="padding: 8px 16px; background: #2a2a2a; color: #888; border: none; border-radius: 6px; font-size: 13px; cursor: pointer;">Copy report</button>
+        </div>
+      </div>
+
+      <!-- Week-one card preview -->
+      <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #333;">
+        <div class="setting-label">Week-One Card</div>
+        <div class="setting-description" style="margin-top: 8px; line-height: 1.5;">
+          A week after install, one card on a feed shows how time on feeds changed over the week and asks for a store rating or a conversation. This previews it here with this browser's own numbers. Nothing is recorded.
+        </div>
+        <div style="margin-top: 12px;">
+          <button id="week-card-preview" style="padding: 8px 16px; background: #2a2a2a; color: #888; border: none; border-radius: 6px; font-size: 13px; cursor: pointer;">Preview the card</button>
+        </div>
+      </div>
+
+      <!-- Step-up card preview -->
+      <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #333;">
+        <div class="setting-label">Step-Up Card</div>
+        <div class="setting-description" style="margin-top: 8px; line-height: 1.5;">
+          Ten days after install, anyone still on Default is moved to Strict once, announced by a card on a feed with a button to put it back. This previews the card here. Nothing is changed or recorded.
+        </div>
+        <div style="margin-top: 12px;">
+          <button id="step-up-card-preview" style="padding: 8px 16px; background: #2a2a2a; color: #888; border: none; border-radius: 6px; font-size: 13px; cursor: pointer;">Preview the card</button>
+        </div>
+      </div>
+
+      <h2 style="margin: 24px 0 16px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">Threshold Controls</h2>
+
+      <!-- Threshold controls -->
+      <div id="threshold-controls-wrapper" style="background: #1a1a1a; border-radius: 8px; padding: 20px; margin-bottom: 16px;">
+        <!-- Header -->
+        <div style="margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #333;">
+          <div style="font-size: 14px; color: #ccc;">Custom Thresholds</div>
+          <div style="font-size: 12px; color: #666;">Adjust blur sensitivity and phase timing</div>
+          <span id="custom-thresholds-status" style="font-size: 11px; color: #666; margin-top: 4px; display: inline-block;">Using calibrated defaults</span>
+        </div>
+
+        <!-- Blur Thresholds -->
+        <div style="margin-bottom: 20px;">
+          <div style="font-size: 13px; color: #888; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Blur Thresholds (score to blur)</div>
+
+          <div class="setting-row" style="border-bottom: 1px solid #222; padding: 12px 0;">
+            <div>
+              <div class="setting-label">Normal Phase: <span id="blur-normal-value">100</span></div>
+              <div class="setting-description">First 15 min - 100 = no blur</div>
+            </div>
+            <input type="range" id="blur-normal" min="20" max="100" step="5" value="20" style="width: 180px;" />
+          </div>
+
+          <div class="setting-row" style="border-bottom: 1px solid #222; padding: 12px 0;">
+            <div>
+              <div class="setting-label">Reduced Phase: <span id="blur-reduced-value">55</span></div>
+              <div class="setting-description">Score >= this gets blurred</div>
+            </div>
+            <input type="range" id="blur-reduced" min="20" max="100" step="5" value="65" style="width: 180px;" />
+          </div>
+
+          <div class="setting-row" style="border-bottom: 1px solid #222; padding: 12px 0;">
+            <div>
+              <div class="setting-label">Wind-down Phase: <span id="blur-winddown-value">45</span></div>
+              <div class="setting-description">More content blurred</div>
+            </div>
+            <input type="range" id="blur-winddown" min="20" max="100" step="5" value="75" style="width: 180px;" />
+          </div>
+
+          <div class="setting-row" style="padding: 12px 0;">
+            <div>
+              <div class="setting-label">Minimal Phase: <span id="blur-minimal-value">45</span></div>
+              <div class="setting-description">More content blurred</div>
+            </div>
+            <input type="range" id="blur-minimal" min="20" max="100" step="5" value="75" style="width: 180px;" />
+          </div>
+        </div>
+
+        <!-- Phase Timing -->
+        <div>
+          <div style="font-size: 13px; color: #888; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Phase Timing (minutes)</div>
+
+          <div class="setting-row" style="border-bottom: 1px solid #222; padding: 12px 0;">
+            <div>
+              <div class="setting-label">Normal → Reduced: <span id="timing-normal-value">15</span> min</div>
+              <div class="setting-description">Time before blur kicks in</div>
+            </div>
+            <input type="range" id="timing-normal" min="5" max="60" step="5" value="15" style="width: 180px;" />
+          </div>
+
+          <div class="setting-row" style="border-bottom: 1px solid #222; padding: 12px 0;">
+            <div>
+              <div class="setting-label">Reduced → Wind-down: <span id="timing-reduced-value">45</span> min</div>
+              <div class="setting-description">Time before stricter blur</div>
+            </div>
+            <input type="range" id="timing-reduced" min="15" max="90" step="5" value="45" style="width: 180px;" />
+          </div>
+
+          <div class="setting-row" style="padding: 12px 0;">
+            <div>
+              <div class="setting-label">Wind-down → Minimal: <span id="timing-winddown-value">75</span> min</div>
+              <div class="setting-description">Time before maximum restriction</div>
+            </div>
+            <input type="range" id="timing-winddown" min="30" max="120" step="5" value="75" style="width: 180px;" />
+          </div>
+        </div>
+      </div>
+
+      <h2 style="margin: 24px 0 16px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; font-size: 14px;">Productivity Card</h2>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Enable Productivity Card</div>
+          <div class="setting-description">Show a productivity reminder card in Reddit feed</div>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+          <input type="checkbox" id="productivity-card-enabled" style="width: 18px; height: 18px; cursor: pointer;" />
+          <span id="productivity-card-status" style="color: #888; font-size: 13px;">Disabled</span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">RescueTime API Key</div>
+          <div class="setting-description">Get from rescuetime.com/anapi/manage (optional)</div>
+        </div>
+        <input type="text" id="rescuetime-key" placeholder="Your API key..." />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Todoist URL</div>
+          <div class="setting-description">Link to your Todoist (default: today view)</div>
+        </div>
+        <input type="text" id="todoist-url" placeholder="https://todoist.com/app/today" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Job Search Link</div>
+          <div class="setting-description">Default link for job search action</div>
+        </div>
+        <input type="text" id="job-search-link" placeholder="https://www.linkedin.com/messaging/" />
+      </div>
+    </div>
+  </div>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>

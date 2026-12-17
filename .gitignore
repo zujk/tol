@@ -1,0 +1,10 @@
+node_modules
+.env
+dist/
+dist-chrome/
+dist-firefox/
+*.zip
+data/
+docs/youtube_subscriptions.html
+test_key.env
+store-creds.env

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome to Tolerance</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0a;
+      color: #e0e0e0;
+      line-height: 1.5;
+      padding: 64px 16px;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 560px) 320px;
+      justify-content: center;
+      align-items: start;
+      gap: 48px;
+    }
+
+    aside {
+      background: #141414;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    aside h2 { margin-top: 0; }
+
+    @media (max-width: 960px) {
+      main { grid-template-columns: minmax(0, 560px); }
+    }
+
+    h1 { font-size: 28px; color: #fff; margin-bottom: 12px; }
+
+    p { color: #aaa; font-size: 15px; margin-bottom: 12px; }
+
+    h2 { font-size: 18px; color: #fff; margin: 32px 0 12px; }
+
+    .choice {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      background: #141414;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #e0e0e0;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .choice:hover { border-color: #666; }
+
+    .choice.selected { border-color: #ccc; background: #222; }
+
+    .choice strong { display: block; color: #fff; font-size: 15px; }
+
+    .choice span { color: #999; font-size: 13px; }
+
+    #done { min-height: 22px; color: #e0e0e0; margin-top: 16px; }
+
+    .note { font-size: 13px; color: #888; margin-top: 24px; }
+
+    strong { color: #e0e0e0; font-weight: 600; }
+
+    a { color: #ccc; }
+
+    .dashboard-button {
+      display: block;
+      margin-top: 16px;
+      padding: 16px;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 600;
+      text-decoration: none;
+      background: #3d2d4a;
+      color: #d4b0ea;
+      border-radius: 8px;
+    }
+
+    .dashboard-button:hover { background: #4d3d5a; }
+
+    .defaults { font-size: 13px; color: #888; margin-top: 12px; }
+
+    .contact { margin-top: 16px; }
+
+    .consent {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 14px 16px;
+      background: #141414;
+      border: 1px solid #333;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      color: #999;
+    }
+
+    .consent input { margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
+
+    .consent strong { display: block; color: #fff; font-size: 15px; margin-bottom: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div>
+    <h1>Tolerance is on</h1>
+    <p>It leaves your feeds up and blurs the posts built to hook you.</p>
+    <p>Blockers tend to end up switched off because they're all or nothing. You can turn this one up or down until it helps.</p>
+
+    <h2>How strict do you want it?</h2>
+    <button class="choice" type="button" data-level="2">
+      <strong>Gentle</strong>
+      <span>Only the most hook-heavy posts get blurred, and only later in a session.</span>
+    </button>
+    <button class="choice selected" type="button" data-level="3">
+      <strong>Default</strong>
+      <span>A few of the worst posts are blurred from the start, and more the longer you scroll.</span>
+    </button>
+    <button class="choice" type="button" data-level="4">
+      <strong>Strict</strong>
+      <span>A good share of the feed is blurred from the start, and much more as you go.</span>
+    </button>
+    <p id="done" role="status"></p>
+
+    <p class="note">You can change this anytime from the Tolerance icon in your toolbar. Pin it from the puzzle icon so it's easy to find.</p>
+
+    <h2>Use LinkedIn?</h2>
+    <label class="consent">
+      <input type="checkbox" id="linkedin-opt-in">
+      <span>
+        <strong>Filter my LinkedIn feed too</strong>
+        Tolerance already works on Facebook, YouTube, Instagram, Twitter and Reddit. LinkedIn needs one more yes: tick this and your browser will ask for access to linkedin.com. Only your home feed is read, never your messages.
+      </span>
+    </label>
+
+    <h2>What the first week is usually like</h2>
+    <p><strong>Days 1–3:</strong> you'll notice the blurred posts constantly, and the urge to peek may get stronger before it fades. That's the hook losing its grip, not a sign it isn't working.</p>
+    <p><strong>Around day 5:</strong> the blurs start to fade into the background.</p>
+    <p><strong>By day 7:</strong> you may find you open your feeds less than before you installed it.</p>
+    <p>If it's still too much after a few days, turn it down rather than off.</p>
+
+    <h2>Help show whether it works</h2>
+    <label class="consent">
+      <input type="checkbox" id="research-opt-in">
+      <span>
+        <strong>Share my daily scoring total</strong>
+        Once a day we'd record how much scoring your install used, as a single dollar figure. That's how we can tell whether people scroll less over time. No posts, sites or browsing history, and nothing tied to your name or email. Turning it off later in the dashboard deletes what we stored within a day. <a href="https://tolerance.lol/privacy.html#research" target="_blank" rel="noopener">Details</a>
+      </span>
+    </label>
+
+    <h2>Make it yours</h2>
+    <p><strong>Hide or show a topic.</strong> Describe something in your own words, like a game you're sick of or vague attention-seeking posts, and choose whether to hide it or always show it on every site. <a href="../dashboard/index.html#topics-section">Add a topic</a></p>
+    <p><strong>Trust people you want to see.</strong> Right-click a post and choose "Trust this author". Their posts stay unblurred until late in a long session.</p>
+    </div>
+
+    <aside>
+      <h2>There's a lot more</h2>
+      <p>The dashboard has many more ways to personalize your web experience, and we're constantly adding features.</p>
+      <p class="defaults">Already on: ads blurred, Facebook Reels and YouTube Shorts hidden. Off until you want it: blurring posts labeled AI-generated.</p>
+      <a class="dashboard-button" href="../dashboard/index.html">Open Dashboard</a>
+      <p class="contact">We'd love to hear from you at <a href="mailto:hello@tolerance.lol">hello@tolerance.lol</a>.</p>
+    </aside>
+  </main>
+  <script src="welcome.js"></script>
+</body>
+</html>

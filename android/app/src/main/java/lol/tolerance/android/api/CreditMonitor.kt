@@ -54,11 +54,14 @@ class CreditMonitor(private val context: Context) {
     }
 
     /** One notification per exhausted spell, with the ways out. */
-    fun notifyExhausted(freeTier: Boolean) {
+    fun notifyExhausted(freeTier: Boolean, claude: Boolean = false) {
         val (title, text) = if (freeTier) {
             "Free scoring credits used up" to
                 "Tolerance can't score more posts on the free tier until next month. " +
-                "Upgrade to Pro, or add your own OpenRouter key."
+                "Upgrade to Pro, or add your own OpenRouter or Claude API key."
+        } else if (claude) {
+            "Anthropic refused your Claude key" to
+                "Scoring stopped (error ${refusalStatus()}). Check the key, its credits and spend limit at platform.claude.com."
         } else {
             "OpenRouter refused your key" to
                 "Scoring stopped (error ${refusalStatus()}). Check the key's credits and spend limit at openrouter.ai."

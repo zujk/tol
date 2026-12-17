@@ -186,8 +186,10 @@ class ContentTracker(
 
     companion object {
         private const val TAG = "Tolerance.Tracker"
-        // ~30 reads/s at most: each is an IPC on the target app's UI thread
-        private const val MIN_READ_INTERVAL_MS = 33L
+        // ~20 reads/s at most: each is an IPC served on the target app's UI thread, so at
+        // 30/s they competed with its own scrolling. The ruler extrapolates between reads
+        // (up to ScrollRulerView.MAX_EXTRAPOLATION_MS), which covers the longer gap.
+        private const val MIN_READ_INTERVAL_MS = 50L
         // Swap a partly scrolled-out anchor once less than this much of the screen shows it
         private const val MIN_VISIBLE_FRACTION = 0.15f
         private const val STATS_EVERY = 50

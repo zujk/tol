@@ -1,6 +1,9 @@
 package lol.tolerance.android.scoring
 
 import android.util.Log
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import lol.tolerance.android.api.CreditMonitor
 import lol.tolerance.android.api.KeyStore
 import lol.tolerance.android.api.ProvisioningClient
@@ -25,6 +28,7 @@ class ScoringService(
 ) {
     private val cache = ScoreCache()
     private val client = OpenRouterClient(keyStore)
+    private val claude = ClaudeClient(keyStore)
 
     data class PostScore(
         val postId: String,
@@ -46,8 +50,10 @@ class ScoringService(
 
     /**
      * Score a batch of posts. Returns scores for all posts (cached + freshly scored).
+     * [onScore] gets each fresh score as soon as it's known, before the call returns: with
+     * Claude's streamed replies that's one post at a time. It's called on a background thread.
      */
-    suspend fun scorePosts(posts: List<PostData>): Outcome {
+    suspend fun scorePosts(posts: List<PostData>, onScore: (PostScore) -> Unit = {}): Outcome {
         if (posts.isEmpty()) return Outcome(emptyList())
 
         // Ensure we have an API key
@@ -75,34 +81,61 @@ class ScoringService(
         if (!credits.mayTry()) return Outcome(results, keyRefused = true)
         credits.recordTry()
 
-        for (batch in uncached.chunked(BATCH_SIZE)) {
-            val scored = try {
-                client.scoreBatch(batch.map(::toSpecPost), topics.map { it.asTheme() })
-            } catch (e: KeyRefusedException) {
-                val fresh = credits.markExhausted(e.status)
-                return Outcome(results, keyRefused = true, newlyRefused = fresh)
-            }
-            // Empty means a network or server error, which says nothing about the key
-            if (scored.isNotEmpty()) credits.markWorking()
-            val entities = mutableListOf<ScoreEntity>()
-
-            for (post in batch) {
-                val result = scored[post.contentHash] ?: continue
-                val (score, reason) = applyTopics(result, topics)
-                results.add(PostScore(post.id, post.contentHash, score, reason))
-                entities.add(ScoreEntity(
-                    postId = keyPrefix + post.contentHash,
-                    apiScore = score,
-                    reason = reason,
-                    cost = result.cost,
-                    platform = post.platform.name,
-                ))
-            }
-
-            if (entities.isNotEmpty()) cache.putBatch(entities)
+        // Batches run side by side: the last one shouldn't wait for the first
+        val outcomes = coroutineScope {
+            uncached.chunked(BATCH_SIZE).map { batch -> async { scoreBatch(batch, topics, keyPrefix, onScore) } }.awaitAll()
         }
-
+        for (outcome in outcomes) results.addAll(outcome.scores)
+        val refusal = outcomes.firstOrNull { it.keyRefused }
+        if (refusal != null) return Outcome(results, keyRefused = true, newlyRefused = outcomes.any { it.newlyRefused })
         return Outcome(results)
+    }
+
+    private suspend fun scoreBatch(
+        batch: List<PostData>,
+        topics: List<Topic>,
+        keyPrefix: String,
+        onScore: (PostScore) -> Unit,
+    ): Outcome {
+        val byHash = batch.associateBy { it.contentHash }
+        val specPosts = batch.map(::toSpecPost)
+        val themes = topics.map { it.asTheme() }
+        val scored = try {
+            if (keyStore.usesClaude) {
+                claude.scoreBatch(specPosts, themes) { result ->
+                    byHash[result.postId]?.let { post ->
+                        val (score, reason) = applyTopics(result, topics, record = false)
+                        onScore(PostScore(post.id, post.contentHash, score, reason))
+                    }
+                }
+            } else {
+                client.scoreBatch(specPosts, themes)
+            }
+        } catch (e: KeyRefusedException) {
+            return Outcome(emptyList(), keyRefused = true, newlyRefused = credits.markExhausted(e.status))
+        }
+        // Empty means a network or server error, which says nothing about the key
+        if (scored.isNotEmpty()) credits.markWorking()
+
+        val scores = mutableListOf<PostScore>()
+        val entities = mutableListOf<ScoreEntity>()
+        for (post in batch) {
+            val result = scored[post.contentHash] ?: continue
+            val (score, reason) = applyTopics(result, topics, record = true)
+            val postScore = PostScore(post.id, post.contentHash, score, reason)
+            scores.add(postScore)
+            // Streamed scores were passed on as they came; OpenRouter's arrive all at once
+            if (!keyStore.usesClaude) onScore(postScore)
+            entities.add(ScoreEntity(
+                postId = keyPrefix + post.contentHash,
+                apiScore = score,
+                reason = reason,
+                cost = result.cost,
+                platform = post.platform.name,
+            ))
+        }
+        if (entities.isNotEmpty()) cache.putBatch(entities)
+        return Outcome(scores)
     }
 
     /** OpenRouter's view of the key in use: its credit left, or that it's refused. */
@@ -115,10 +148,11 @@ class ScoringService(
      * The first matched topic decides (the extension lists custom topics first; all of ours
      * are). Its note goes in the reason, so a cover says why it's there.
      */
-    private fun applyTopics(result: OpenRouterClient.ScoreResult, topics: List<Topic>): Pair<Int, String> {
+    private fun applyTopics(result: ScoreResult, topics: List<Topic>, record: Boolean): Pair<Int, String> {
         val topic = result.narratives.firstNotNullOfOrNull { topics.getOrNull(it - 1) }
             ?: return result.score to result.reason
-        topicStore.recordHit(topic.id, result.reason)
+        // Streamed results are passed on early and again at the end: count each post once
+        if (record) topicStore.recordHit(topic.id, result.reason)
         val note = if (topic.hide) "[Hidden topic: ${topic.name}]" else "[Shown topic: ${topic.name}]"
         val reason = if (result.reason.isBlank()) note else "${result.reason} $note"
         return (if (topic.hide) 10 else 0) to reason
@@ -139,7 +173,7 @@ class ScoringService(
 
     private suspend fun ensureApiKey() {
         if (!keyStore.isConfigured()) {
-            if (keyStore.apiTier == "free") {
+            if (keyStore.apiTier == KeyStore.TIER_FREE) {
                 provisioningClient.provisionFreeKey()
             }
         }

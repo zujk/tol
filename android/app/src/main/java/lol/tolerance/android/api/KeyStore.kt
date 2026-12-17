@@ -54,9 +54,19 @@ class KeyStore private constructor(context: Context) {
         get() = prefs.getString(KEY_OWN_API_KEY, null)
         set(value) { prefs.edit().putString(KEY_OWN_API_KEY, value).commit() }
 
-    /** Returns the effective API key — own key if set, otherwise provisioned free key. */
-    fun getEffectiveApiKey(): String? =
-        if (apiTier == "own-key") ownApiKey else apiKey
+    /** An Anthropic API key, for scoring with Claude directly (tier [TIER_CLAUDE]). */
+    var claudeApiKey: String?
+        get() = prefs.getString(KEY_CLAUDE_API_KEY, null)
+        set(value) { prefs.edit().putString(KEY_CLAUDE_API_KEY, value).commit() }
+
+    val usesClaude: Boolean get() = apiTier == TIER_CLAUDE
+
+    /** The key for the chosen tier: own OpenRouter key, Anthropic key, or the provisioned free key. */
+    fun getEffectiveApiKey(): String? = when (apiTier) {
+        TIER_OWN_KEY -> ownApiKey
+        TIER_CLAUDE -> claudeApiKey
+        else -> apiKey
+    }
 
     fun isConfigured(): Boolean = getEffectiveApiKey()?.isNotBlank() == true
 
@@ -66,6 +76,11 @@ class KeyStore private constructor(context: Context) {
         private const val KEY_INSTALL_ID = "install_id"
         private const val KEY_API_TIER = "api_tier"
         private const val KEY_OWN_API_KEY = "own_api_key"
+        private const val KEY_CLAUDE_API_KEY = "claude_api_key"
+
+        const val TIER_FREE = "free"
+        const val TIER_OWN_KEY = "own-key"
+        const val TIER_CLAUDE = "claude"
 
         @Volatile
         private var instance: KeyStore? = null

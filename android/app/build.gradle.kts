@@ -121,6 +121,9 @@ dependencies {
     // OkHttp
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
+    // Claude API (scoring with the user's own Anthropic key). Ships its own R8 rules.
+    implementation("com.anthropic:anthropic-java:3.24.0")
+
     // Moshi (JSON)
     implementation("com.squareup.moshi:moshi:1.15.1")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.1")

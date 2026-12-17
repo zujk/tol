@@ -289,7 +289,7 @@ private fun PermissionTutorial(onOpenAccessibilitySettings: () -> Unit, onOpenAp
     }
 
     Text(
-        "Post text is sent to the scoring API (OpenRouter) and scores are cached on your device.",
+        "Post text is sent to the scoring API (OpenRouter, or Anthropic if you use a Claude API key) and scores are cached on your device.",
         color = ToleranceColors.Faint, fontSize = 13.sp, lineHeight = 19.sp,
     )
 }

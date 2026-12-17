@@ -154,6 +154,22 @@ Reference points:
             "{\"results\": [{\"id\": \"<post ID>\", ${fields(themes)}}, ...]}"
     }
 
+    /**
+     * For Claude's direct API: the rules that are the same for every batch, sent as the system
+     * prompt so they can be cached. [userPrompt] carries the batch. Same words as
+     * [buildBatchPrompt], with the rubric moved ahead of the posts.
+     */
+    fun systemPrompt(adNote: Boolean = true): String =
+        "You rate social media posts for how cheaply they grab attention.\n\n" + RUBRIC + (if (adNote) AD_NOTE else "")
+
+    /** The batch for [systemPrompt]. Pad with [withCalibration] first when the batch is small. */
+    fun userPrompt(posts: List<Post>, themes: List<Theme> = emptyList()): String {
+        val list = posts.mapIndexed { i, p -> "[${i + 1}] ID: ${p.id}\n${describe(p)}" }.joinToString("\n\n")
+        return "Rate each of these social media posts.\n\n$list" + mediaNotes(posts) + themeSection(themes) +
+            "\n\nRespond with ONLY valid JSON, one object per post in order, every object with all of these fields: " +
+            "{\"results\": [{\"id\": \"<post ID>\", ${fields(themes)}}, ...]}"
+    }
+
     // Scored alone, a post loses its sense of scale: a dense technical explainer rated 6-7 on
     // its own but 2-3 alongside other posts. Small batches are padded with these two fixed
     // posts, one at each end of the scale; their results are discarded.

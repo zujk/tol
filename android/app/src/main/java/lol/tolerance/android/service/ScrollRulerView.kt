@@ -28,7 +28,7 @@ import kotlin.math.sign
  * item changes the estimate jumps by that item's error — one-off level shifts of up to ~1000px,
  * in either direction, plus some readings that alternate around the true value.
  *
- * Where a [ContentTracker] is available, [onContentMoved] supplies true movement (~30Hz while
+ * Where a [ContentTracker] is available, [onContentMoved] supplies true movement (~20Hz while
  * moving) and ScrollY is ignored for the rest of the gesture. ScrollY is the fallback:
  *
  * Each reading is the content position *now*, so between readings we extrapolate forward from

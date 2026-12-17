@@ -11,3 +11,7 @@
 # Tink (under androidx.security:security-crypto) refers to compile-time-only annotations
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
+
+# Anthropic SDK (Claude API key option). The SDK ships its own keep rules; OpenTelemetry,
+# which it depends on, refers to a compile-time-only annotation.
+-dontwarn com.google.auto.value.**

@@ -88,6 +88,15 @@ class ToleranceAccessibilityService : AccessibilityService() {
 
     // Identify pass state. Main thread only.
     private var identifyJob: Job? = null
+    // The posts last drawn over, and the scroll they belong to: a score that streams in
+    // re-renders them directly, without reading the screen again
+    private var shownPosts: List<PostData> = emptyList()
+    private var shownGeneration = -1
+    private var liveRenderQueued = false
+    private val liveRender = Runnable {
+        liveRenderQueued = false
+        if (!scrolling && shownGeneration == scrollGeneration) render(shownPosts)
+    }
     private var identifyAgain = false
     private var identifyScheduled = false
     private val scheduledIdentify = Runnable {
@@ -289,6 +298,8 @@ class ToleranceAccessibilityService : AccessibilityService() {
                 if (generation != scrollGeneration || scrolling) return@launch
 
                 render(posts)
+                shownPosts = posts
+                shownGeneration = generation
                 if (!reading) scoreMissing(posts)
             } catch (e: Exception) {
                 Log.e(TAG, "Identify failed", e)
@@ -487,7 +498,9 @@ class ToleranceAccessibilityService : AccessibilityService() {
             var refused = false
             var newlyRefused = false
             try {
-                val outcome = withContext(Dispatchers.IO) { scoringService.scorePosts(missing) }
+                val outcome = withContext(Dispatchers.IO) {
+                    scoringService.scorePosts(missing) { score -> handler.post { onScoreArrived(score) } }
+                }
                 Log.i(TAG, "Got ${outcome.scores.size} scores back: ${outcome.scores.map { it.score }}" +
                     if (outcome.keyRefused) " (key refused)" else "")
                 for (score in outcome.scores) scoreCache[score.contentHash] = score
@@ -507,11 +520,25 @@ class ToleranceAccessibilityService : AccessibilityService() {
                         if (hash !in scoreCache) unscorable[hash] = Unit
                     }
                 }
-                if (newlyRefused) credits.notifyExhausted(freeTier = keyStore.apiTier != "own-key")
+                if (newlyRefused) credits.notifyExhausted(
+                    freeTier = keyStore.apiTier == KeyStore.TIER_FREE,
+                    claude = keyStore.usesClaude,
+                )
                 // Re-render for new scores, or to drop "…" covers now that none are coming
                 if (!scrolling && (!refused || newlyRefused || hashes.any { it in scoreCache })) requestIdentify()
             }
         }
+    }
+
+    /**
+     * One post's score, as soon as it's known (main thread). Covers are re-drawn on the next
+     * frame or so, batching scores that arrive together, rather than when the whole batch is in.
+     */
+    private fun onScoreArrived(score: ScoringService.PostScore) {
+        scoreCache[score.contentHash] = score
+        if (liveRenderQueued) return
+        liveRenderQueued = true
+        handler.postDelayed(liveRender, LIVE_RENDER_DELAY_MS)
     }
 
     // --- Lifecycle ---
@@ -530,6 +557,9 @@ class ToleranceAccessibilityService : AccessibilityService() {
 
     private fun reset() {
         handler.removeCallbacks(settleRunnable)
+        handler.removeCallbacks(liveRender)
+        liveRenderQueued = false
+        shownPosts = emptyList()
         handler.removeCallbacks(scheduledIdentify)
         identifyScheduled = false
         scrolling = false
@@ -573,6 +603,8 @@ class ToleranceAccessibilityService : AccessibilityService() {
         // X sends TYPE_VIEW_SCROLLED every 102–113ms through drags and flings;
         // a gap well past that means the list has stopped.
         private const val SETTLE_MS = 180L
+        // Scores streaming in this close together are drawn in one pass
+        private const val LIVE_RENDER_DELAY_MS = 32L
         private const val CONTENT_THROTTLE_MS = 250L
         // Smallest measured movement that counts as the user scrolling (vs. layout jitter)
         private const val MIN_MOVE_TO_START_PX = 6

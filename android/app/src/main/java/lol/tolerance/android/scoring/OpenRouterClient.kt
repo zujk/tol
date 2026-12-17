@@ -30,15 +30,6 @@ class OpenRouterClient(
 ) {
     private val moshi = Moshi.Builder().build()
 
-    data class ScoreResult(
-        val postId: String,
-        val score: Int,   // 1-10
-        val reason: String,
-        val dims: ScoringSpec.Dims?,
-        val narratives: List<Int>, // 1-based indexes into the themes sent
-        val cost: Double,
-    )
-
     /**
      * Score a batch of posts in a single API call, padded with calibration posts when small.
      * Returns a map of post id -> ScoreResult; posts the model skipped are missing.
@@ -145,15 +136,9 @@ class OpenRouterClient(
 
             val choices = responseMap["choices"] as? List<Map<String, Any>> ?: return emptyMap()
             val message = choices.firstOrNull()?.get("message") as? Map<String, Any> ?: return emptyMap()
-            var content = message["content"] as? String ?: return emptyMap()
+            val content = message["content"] as? String ?: return emptyMap()
 
-            // Strip markdown code blocks if present
-            val codeBlockRegex = Regex("```(?:json)?\\s*([\\s\\S]*?)```")
-            codeBlockRegex.find(content)?.let {
-                content = it.groupValues[1].trim()
-            }
-
-            val items = parseResultItems(content) ?: run {
+            val items = ScoreResults.parseItems(content) ?: run {
                 Log.w(TAG, "Unparseable reply: ${content.take(200)}")
                 return emptyMap()
             }
@@ -165,45 +150,15 @@ class OpenRouterClient(
                 (outputTokens / 1_000_000.0) * COST_PER_M_OUTPUT
             val costPerPost = totalCost / posts.size
 
-            val ids = posts.map { it.id }.toSet()
-            for ((i, raw) in items.withIndex()) {
-                val item = raw as? Map<*, *> ?: continue
-                val itemId = (item["id"] ?: item["postId"] ?: item["post_id"])?.toString()?.trim()
-                if (ScoringSpec.isCalibrationId(itemId)) continue
-                // Fall back to position: calibration posts are appended after the real ones
-                val postId = itemId?.takeIf { it in ids } ?: posts.getOrNull(i)?.id ?: continue
-                val score = ScoringSpec.readScore(item) ?: continue
-                results[postId] = ScoreResult(
-                    postId = postId,
-                    score = score,
-                    reason = (item["reason"] as? String).orEmpty(),
-                    dims = ScoringSpec.parseDims(item),
-                    narratives = ScoringSpec.readNarratives(item),
-                    cost = costPerPost,
-                )
+            for ((i, item) in items.withIndex()) {
+                val result = ScoreResults.toResult(item, i, posts, costPerPost) ?: continue
+                results[result.postId] = result
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse batch response", e)
         }
 
         return results
-    }
-
-    /** The result items from a reply: {"results": [...]}, a bare array, or a single object. */
-    @Suppress("UNCHECKED_CAST")
-    private fun parseResultItems(content: String): List<Any>? {
-        val any = moshi.adapter<Any>(Any::class.java).lenient()
-        val parsed = try { any.fromJson(content) } catch (_: Exception) { null }
-            ?: Regex("\\{[\\s\\S]*\\}").find(content)?.let { m ->
-                // Prose around the JSON. Android's ICU regex rejects unescaped } and ].
-                try { any.fromJson(m.value) } catch (_: Exception) { null }
-            }
-        return when (parsed) {
-            is List<*> -> parsed as List<Any>
-            is Map<*, *> -> (parsed["results"] ?: parsed["data"]) as? List<Any>
-                ?: if (parsed.containsKey("score")) listOf(parsed) else null
-            else -> null
-        }
     }
 
     companion object {

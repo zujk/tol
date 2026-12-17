@@ -37,6 +37,7 @@ import lol.tolerance.android.BuildConfig
 import lol.tolerance.android.api.CreditMonitor
 import lol.tolerance.android.api.KeyStore
 import lol.tolerance.android.api.UpdateChecker
+import lol.tolerance.android.scoring.ClaudeClient
 import lol.tolerance.android.scoring.OpenRouterClient
 import lol.tolerance.android.boredom.ProgressiveBoredomTracker
 import lol.tolerance.android.boredom.ProgressiveBoredomTracker.Phase
@@ -543,15 +544,18 @@ private fun PlatformsCard(prefs: android.content.SharedPreferences) {
 
 /**
  * Free tier, or a key of your own — which is also how Pro works: buying it on the account
- * page gives you a key to paste here, as in the extension.
+ * page gives you a key to paste here, as in the extension. Or an Anthropic key, to score
+ * with Claude directly (see [ClaudeClient]).
  */
 @Composable
 private fun ApiCard(keyStore: KeyStore) {
     val context = LocalContext.current
     val credits = remember { CreditMonitor(context) }
     val client = remember { OpenRouterClient(keyStore) }
+    val claude = remember { ClaudeClient(keyStore) }
     var tier by remember { mutableStateOf(keyStore.apiTier) }
     var ownKey by remember { mutableStateOf(keyStore.ownApiKey ?: "") }
+    var claudeKey by remember { mutableStateOf(keyStore.claudeApiKey ?: "") }
     var exhausted by remember { mutableStateOf(credits.isExhausted()) }
     var keyStatus by remember { mutableStateOf<String?>(null) }
     // Bumped to re-check the key on demand
@@ -565,6 +569,15 @@ private fun ApiCard(keyStore: KeyStore) {
             return@LaunchedEffect
         }
         keyStatus = "Checking…"
+        if (tier == KeyStore.TIER_CLAUDE) {
+            val check = claude.checkKey(key)
+            if (check is ClaudeClient.KeyCheck.Ok) {
+                credits.markWorking()
+                exhausted = false
+            }
+            keyStatus = describeClaudeKey(check)
+            return@LaunchedEffect
+        }
         val check = client.checkKey(key)
         if (check is OpenRouterClient.KeyCheck.Ok && (check.remaining ?: 1.0) > 0) {
             credits.markWorking()
@@ -574,8 +587,13 @@ private fun ApiCard(keyStore: KeyStore) {
     }
 
     fun useOwnKey(key: String) {
-        ownKey = key
-        keyStore.ownApiKey = key
+        if (tier == KeyStore.TIER_CLAUDE) {
+            claudeKey = key
+            keyStore.claudeApiKey = key
+        } else {
+            ownKey = key
+            keyStore.ownApiKey = key
+        }
         // A new key gets a fresh chance; the next scoring call will tell
         credits.markWorking()
         exhausted = false
@@ -584,7 +602,8 @@ private fun ApiCard(keyStore: KeyStore) {
     DashboardCard("Scoring API") {
         if (exhausted) {
             Text(
-                if (tier == "free") "Free credits are used up for this month, so posts aren't being scored."
+                if (tier == KeyStore.TIER_FREE) "Free credits are used up for this month, so posts aren't being scored."
+                else if (tier == KeyStore.TIER_CLAUDE) "Anthropic refused the Claude key (error ${credits.refusalStatus()}), so posts aren't being scored."
                 else "OpenRouter refused the key (error ${credits.refusalStatus()}), so posts aren't being scored.",
                 color = Color(0xFFFFC107), fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp),
             )
@@ -597,18 +616,29 @@ private fun ApiCard(keyStore: KeyStore) {
                 tier = "own-key"; keyStore.apiTier = "own-key"
             }
         }
-        if (tier == "own-key") {
+        Spacer(Modifier.height(12.dp))
+        TierOption(
+            "Claude API key",
+            "Score with Claude directly, using your Anthropic key. Scores stream in post by post.",
+            tier == KeyStore.TIER_CLAUDE,
+            Modifier.fillMaxWidth(),
+        ) {
+            tier = KeyStore.TIER_CLAUDE; keyStore.apiTier = KeyStore.TIER_CLAUDE
+        }
+        if (tier == "own-key" || tier == KeyStore.TIER_CLAUDE) {
+            val claudeTier = tier == KeyStore.TIER_CLAUDE
+            val prefix = if (claudeTier) CLAUDE_KEY_PREFIX else KEY_PREFIX
             Spacer(Modifier.height(12.dp))
-            DashboardField(ownKey, { useOwnKey(it.trim()) }, "sk-or-...", secret = true)
+            DashboardField(if (claudeTier) claudeKey else ownKey, { useOwnKey(it.trim()) }, "$prefix...", secret = true)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryButton("Paste", {
                     val clip = context.getSystemService(ClipboardManager::class.java)
                         ?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
-                    if (clip != null && clip.startsWith(KEY_PREFIX)) {
+                    if (clip != null && clip.startsWith(prefix)) {
                         useOwnKey(clip)
                         checks++
                     } else {
-                        keyStatus = "The clipboard doesn't hold a key. Keys start with $KEY_PREFIX"
+                        keyStatus = "The clipboard doesn't hold a key. Keys start with $prefix"
                     }
                 }, small = true)
                 SecondaryButton("Check key", { checks++ }, small = true)
@@ -631,6 +661,13 @@ private fun ApiCard(keyStore: KeyStore) {
 }
 
 private const val KEY_PREFIX = "sk-or-"
+private const val CLAUDE_KEY_PREFIX = "sk-ant-"
+
+private fun describeClaudeKey(check: ClaudeClient.KeyCheck): String = when (check) {
+    ClaudeClient.KeyCheck.Ok -> "Key works. Scoring with ${ClaudeClient.MODEL}; usage is billed to your Anthropic account."
+    is ClaudeClient.KeyCheck.Refused -> "Anthropic refused this key (error ${check.status})."
+    ClaudeClient.KeyCheck.Failed -> "Couldn't reach Anthropic to check the key."
+}
 private const val PREF_ASKED_NOTIFICATIONS = "asked_notifications"
 
 private fun describeKey(check: OpenRouterClient.KeyCheck, freeTier: Boolean): String = when (check) {
